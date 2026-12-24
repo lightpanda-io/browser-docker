@@ -2,9 +2,10 @@
 
 ## 1.0.0
 
-- **Breaking:** the entrypoint is now `lightpanda`. Remove `lightpanda` from the start of your command: `docker run lightpanda/browser fetch ...`
-- **Breaking:** the image is built from `scratch` instead of `debian:stable-slim`. It has no shell or package manager.
-- **Breaking:** `tini` is removed. The browser runs as PID 1 and handles `SIGTERM` and `SIGINT` itself.
-- Add static musl images: `latest-musl`, `nightly-musl` and `VERSION-musl`.
-- Add `-glibc` tags, the same images as the tags without a suffix.
-- Rename `Dockerfile` to `Dockerfile.glibc`.
+- **Deprecated:** the Debian image, used by the `latest`, `nightly` and `VERSION` tags. These tags will move to the glibc image in a future release. Use a `-glibc` or `-musl` tag instead.
+- Add glibc images built from `scratch`: `latest-glibc`, `nightly-glibc` and `VERSION-glibc`.
+- Add static musl images built from `scratch`: `latest-musl`, `nightly-musl` and `VERSION-musl`.
+- The entrypoint of the new images is `lightpanda`. Remove `lightpanda` from the start of your command: `docker run lightpanda/browser:latest-glibc fetch ...`
+- The new images have no shell, package manager or `tini`.
+- Add `-debian-deprecated` tags, the same images as the tags without a suffix.
+- Rename `Dockerfile` to `Dockerfile.debian-deprecated`.
