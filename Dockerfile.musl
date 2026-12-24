@@ -1,0 +1,49 @@
+FROM docker.io/debian:stable-slim AS builder
+
+ARG TARGETPLATFORM
+ARG TAG=nightly
+
+RUN set -x \
+    && apt-get update \
+    && apt-get install -y curl ca-certificates
+
+# Use Mozilla's CA certificates store provided by Curl.
+# See https://curl.se/docs/caextract.html
+RUN cd /tmp && \
+    curl --fail -L -O https://curl.se/ca/cacert.pem && \
+    curl --fail -L -O https://curl.se/ca/cacert.pem.sha256 && \
+    sha256sum -c cacert.pem.sha256 && \
+    mv cacert.pem /ca-certificates.crt && \
+    rm cacert.pem.sha256
+
+# The musl build is statically linked, so it runs without any libc.
+RUN case $TARGETPLATFORM in \
+    "linux/arm64") ARCH="aarch64" ;; \
+    *) ARCH="x86_64" ;; \
+    esac && \
+    curl --fail -L -o /lightpanda \
+    https://github.com/lightpanda-io/browser/releases/download/${TAG}/lightpanda-${ARCH}-linux-musl && \
+    chmod a+x /lightpanda
+
+# Writable home for the non-root user. Lightpanda stores its data there.
+RUN mkdir -p /rootfs/home/lightpanda && chown 65532:65532 /rootfs/home/lightpanda
+
+FROM scratch
+
+LABEL maintainer="Pierre Tachoire <pierre@lightpanda.io>"
+
+COPY --from=builder /ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=builder /lightpanda /bin/lightpanda
+COPY --from=builder /rootfs/ /
+
+# There is no /etc/passwd in scratch, so use a numeric non-root user.
+USER 65532:65532
+
+ENV HOME=/home/lightpanda
+ENV LIGHTPANDA_DISABLE_CORE_DUMP=1
+
+EXPOSE 9222/tcp
+
+ENTRYPOINT ["/bin/lightpanda"]
+CMD ["serve", "--host", "0.0.0.0", "--port", "9222", "--log_level", "info"]
+STOPSIGNAL SIGKILL

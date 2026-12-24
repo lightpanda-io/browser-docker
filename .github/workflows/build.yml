@@ -9,11 +9,22 @@ on:
         type: string
 
 env:
-  TAGS_FMT: ${{ inputs.tag != 'nightly' && '{0}/browser:latest,{0}/browser:{1}' || '{0}/browser:{1}' }}
+  TAGS_FMT: ${{ inputs.tag != 'nightly' && '{0}/browser:latest{2},{0}/browser:{1}{2}' || '{0}/browser:{1}{2}' }}
 
 jobs:
   docker:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dockerfile: Dockerfile.glibc
+            suffix: "-glibc"
+            # Also push the tags without suffix: latest, nightly, VERSION.
+            default: true
+          - dockerfile: Dockerfile.musl
+            suffix: "-musl"
+            default: false
     steps:
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
@@ -31,8 +42,11 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
+          file: ${{ matrix.dockerfile }}
           platforms: linux/amd64,linux/arm64
           no-cache: true
-          tags: "${{ format(env.TAGS_FMT, vars.DOCKER_USER, inputs.tag) }}"
+          tags: |
+            ${{ format(env.TAGS_FMT, vars.DOCKER_USER, inputs.tag, matrix.suffix) }}
+            ${{ matrix.default && format(env.TAGS_FMT, vars.DOCKER_USER, inputs.tag, '') || '' }}
           outputs: "type=registry"
           build-args: TAG=${{ inputs.tag }}
