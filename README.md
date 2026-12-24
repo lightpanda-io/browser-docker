@@ -37,19 +37,19 @@ services:
 ### Fetch command
 
 ```
-$ docker run --rm lightpanda/browser:latest lightpanda fetch --dump html https://lightpanda.io
+$ docker run --rm lightpanda/browser:latest fetch --dump html https://lightpanda.io
 ```
 
 ### CDP server
 
 ```
-$ docker run -d --name lightpanda -p 127.0.0.1:9222:9222 lightpanda/browser:latest lightpanda serve --host 0.0.0.0 --port 9222 --log_level debug
+$ docker run -d --name lightpanda -p 127.0.0.1:9222:9222 lightpanda/browser:latest serve --host 0.0.0.0 --port 9222 --log_level debug
 ```
 
 ### Program version
 
 ```
-$ docker run -d --name lightpanda -p 127.0.0.1:9222:9222 lightpanda/browser:latest lightpanda version
+$ docker run -d --name lightpanda -p 127.0.0.1:9222:9222 lightpanda/browser:latest version
 ```
 
 ## Environment variables
