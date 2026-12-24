@@ -18,10 +18,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - dockerfile: Dockerfile.debian-deprecated
+            suffix: "-debian-deprecated"
+            default: true
           - dockerfile: Dockerfile.glibc
             suffix: "-glibc"
-            # Also push the tags without suffix: latest, nightly, VERSION.
-            default: true
+            default: false
           - dockerfile: Dockerfile.musl
             suffix: "-musl"
             default: false

@@ -1,14 +1,7 @@
-FROM docker.io/debian:stable-slim AS tini
-
-RUN apt-get update -yq && \
-    apt-get install -yq tini
-
 FROM docker.io/debian:stable-slim AS builder
 
 ARG TARGETPLATFORM
 ARG TAG=nightly
-
-LABEL maintainer="Pierre Tachoire <pierre@lightpanda.io>"
 
 RUN set -x \
     && apt-get update \
@@ -31,14 +24,25 @@ RUN case $TARGETPLATFORM in \
     https://github.com/lightpanda-io/browser/releases/download/${TAG}/lightpanda-${ARCH}-linux && \
     chmod a+x /lightpanda
 
-FROM docker.io/debian:stable-slim
+# Collect the shared libraries needed by the binary: libc, libm and the loader.
+RUN mkdir /rootfs && \
+    ldd /lightpanda | grep -o '/[^ ]*' | xargs cp -L --parents -t /rootfs
+
+# Create the non-root user, its home and /tmp.
+RUN groupadd -r lightpanda && useradd -r -g lightpanda lightpanda && \
+    mkdir -p /rootfs/etc /rootfs/home && \
+    cp /etc/passwd /etc/group /etc/nsswitch.conf /rootfs/etc/ && \
+    install -d -m 700 -o lightpanda -g lightpanda /rootfs/home/lightpanda && \
+    install -d -m 1777 /rootfs/tmp
+
+FROM scratch
+
+LABEL maintainer="Pierre Tachoire <pierre@lightpanda.io>"
+
+COPY --from=builder /rootfs/ /
 
 COPY --from=builder /ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=builder /lightpanda /bin/lightpanda
-
-COPY --from=tini /usr/bin/tini /usr/bin/tini
-
-RUN groupadd -r lightpanda && useradd -rm -g lightpanda lightpanda
 
 USER lightpanda
 
@@ -46,9 +50,6 @@ ENV LIGHTPANDA_DISABLE_CORE_DUMP=1
 
 EXPOSE 9222/tcp
 
-# Lightpanda install only some signal handlers, and PID 1 doesn't have a default SIGTERM signal handler.
-# Using "tini" as PID1 ensures that signals work as expected, so e.g. "docker stop" will not hang.
-# (See https://github.com/krallin/tini#why-tini).
-ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["/bin/lightpanda", "serve", "--host", "0.0.0.0", "--port", "9222", "--log_level", "info"]
+ENTRYPOINT ["/bin/lightpanda"]
+CMD ["serve", "--host", "0.0.0.0", "--port", "9222", "--log_level", "info"]
 STOPSIGNAL SIGKILL
